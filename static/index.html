@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaperPilot · Multi-Agent Paper Reading Workbench</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Rail: Library -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">PP</div>
+        <div>
+          <div class="brand-title">PaperPilot</div>
+          <div class="brand-sub">Multi-Agent Research Workbench</div>
+        </div>
+      </div>
+
+      <div id="modeBadge" class="mode-badge demo">LOCAL RAG DEMO</div>
+
+      <div class="sidebar-actions">
+        <label class="btn btn-primary full-width" for="pdfInput">
+          <span>+ 上传论文 PDF</span>
+        </label>
+        <input id="pdfInput" type="file" accept="application/pdf,.pdf" hidden />
+        <button id="loadSampleBtn" class="btn btn-secondary full-width" type="button">
+          加载示例论文
+        </button>
+      </div>
+
+      <div class="section-label">论文库</div>
+      <div id="paperList" class="paper-list">
+        <div class="empty-hint">暂无论文，点击上方上传或加载示例论文。</div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="openSettingsBtn" class="btn btn-ghost full-width" type="button">
+          ⚙ 模型与 Prompt 调试
+        </button>
+      </div>
+    </aside>
+
+    <!-- Center Stage -->
+    <main class="main-stage">
+      <header class="topbar">
+        <div class="paper-header">
+          <h1 id="activePaperTitle">选择或加载一篇论文开始精读</h1>
+          <div id="activePaperMeta" class="paper-meta">支持 PDF 页级解析 · BM25 检索 · 引用校验 · 效果评测</div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="chat" type="button">对话与总结</button>
+          <button class="tab" data-tab="chunks" type="button">解析切块</button>
+          <button class="tab" data-tab="eval" type="button">效果评测</button>
+        </div>
+      </header>
+
+      <!-- Tab: Chat & Summary -->
+      <section id="tab-chat" class="tab-panel active">
+        <div class="quick-bar">
+          <button id="summarizeZhBtn" class="chip accent" type="button">生成结构化总结 (中文)</button>
+          <button id="summarizeEnBtn" class="chip" type="button">Summary (EN)</button>
+          <button class="chip quick-q" data-q="What citation hit-rate improvement did VerifyRAG achieve?" type="button">实验提升了多少？</button>
+          <button class="chip quick-q" data-q="How does the ingestion pipeline split PDF chunks?" type="button">切块策略是什么？</button>
+          <button class="chip quick-q" data-q="What are the main limitations of this paper?" type="button">主要局限有哪些？</button>
+        </div>
+
+        <div id="chatFeed" class="chat-feed">
+          <div class="welcome-card">
+            <h2>欢迎使用 PaperPilot</h2>
+            <p>这是一个面向科研阅读与 Agentic Coding 演示的闭环工作台。每条回答都会展示：</p>
+            <ul>
+              <li><strong>Agent 执行轨迹</strong>：查询规划 → BM25 检索 → 生成回答（支持真实 Function Calling）→ 引用校验。</li>
+              <li><strong>页级原文引用</strong>：点击回答中的 <code>[1]</code> 标签即可定位右侧原文摘录与页码。</li>
+              <li><strong>可复现评测面板</strong>：切换「效果评测」一键跑 Benchmark，查看命中率、关键词召回与耗时。</li>
+            </ul>
+          </div>
+        </div>
+
+        <form id="askForm" class="composer">
+          <textarea
+            id="questionInput"
+            rows="2"
+            placeholder="输入你的问题（支持中英文），例如：这篇论文的方法架构和主要实验结果是什么？"
+          ></textarea>
+          <div class="composer-bar">
+            <label class="topk-label">
+              Top-K 检索:
+              <select id="topKSelect">
+                <option value="3">3</option>
+                <option value="4" selected>4</option>
+                <option value="6">6</option>
+              </select>
+            </label>
+            <button id="askBtn" class="btn btn-primary" type="submit">发送提问</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Tab: Chunks -->
+      <section id="tab-chunks" class="tab-panel">
+        <div id="chunksList" class="chunks-list">
+          <div class="empty-hint">请先加载一篇论文以查看页级切块结果。</div>
+        </div>
+      </section>
+
+      <!-- Tab: Evaluation -->
+      <section id="tab-eval" class="tab-panel">
+        <div class="eval-toolbar">
+          <div>
+            <h2 class="eval-title">RAG &amp; Citation Grounding Benchmark</h2>
+            <p class="eval-sub">基于示例论文的 6 组标准化问答测试集，实时评估页码命中率、关键事实召回、引用校验通过率与端到端耗时。</p>
+          </div>
+          <button id="runEvalBtn" class="btn btn-primary" type="button">运行评测 Benchmark</button>
+        </div>
+
+        <div id="evalSummary" class="kpi-grid"></div>
+        <div id="evalTableWrap" class="table-wrap">
+          <div class="empty-hint">尚未运行评测，点击右上角「运行评测 Benchmark」开始。</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Rail: Evidence & Trace -->
+    <aside class="inspector">
+      <div class="inspector-section">
+        <div class="section-label">本次运行指标</div>
+        <div id="metricsGrid" class="mini-metrics">
+          <div class="mini-card"><span>延迟</span><strong>—</strong></div>
+          <div class="mini-card"><span>引用率</span><strong>—</strong></div>
+          <div class="mini-card"><span>Tokens</span><strong>—</strong></div>
+          <div class="mini-card"><span>估算成本</span><strong>—</strong></div>
+        </div>
+      </div>
+
+      <div class="inspector-section">
+        <div class="section-label">Agent 执行轨迹</div>
+        <div id="traceList" class="trace-list">
+          <div class="empty-hint">发送提问或生成总结后显示多步调用链路。</div>
+        </div>
+      </div>
+
+      <div class="inspector-section flex-grow">
+        <div class="section-label">原文引用证据</div>
+        <div id="citationList" class="citation-list">
+          <div class="empty-hint">检索命中的论文原文摘录与页码会展示在这里。</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>模型与 Prompt 调试</h2>
+        <button id="closeSettingsBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <p class="modal-desc">
+        默认留空即可使用 <strong>Local RAG Demo Mode</strong>（零 API Key 本地运行）；填写任意 OpenAI 兼容 API（OpenAI / DeepSeek / 通义 / SiliconFlow）后自动启用大模型 + Function Calling。密钥仅保存在浏览器当前会话中，不会写入服务端文件。
+      </p>
+      <div class="form-grid">
+        <label>
+          <span>API Key（可选）</span>
+          <input id="cfgApiKey" type="password" placeholder="sk-..." autocomplete="off" />
+        </label>
+        <label>
+          <span>Base URL</span>
+          <input id="cfgBaseUrl" type="text" placeholder="https://api.openai.com/v1" />
+        </label>
+        <label>
+          <span>Model Name</span>
+          <input id="cfgModel" type="text" placeholder="gpt-4o-mini / deepseek-chat" />
+        </label>
+        <label>
+          <span>QA System Prompt（可直接修改做对比调试）</span>
+          <textarea id="cfgPrompt" rows="4"></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="resetPromptBtn" class="btn btn-ghost" type="button">恢复默认 Prompt</button>
+        <button id="saveSettingsBtn" class="btn btn-primary" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

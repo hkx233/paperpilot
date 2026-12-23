@@ -1,0 +1,38 @@
+[
+  {
+    "case_id": "eval-01",
+    "question": "What citation hit-rate improvement did VerifyRAG achieve in the abstract?",
+    "expected_pages": [1, 3],
+    "expected_keywords": ["68.3%", "91.7%", "64%"]
+  },
+  {
+    "case_id": "eval-02",
+    "question": "What chunk size and overlap characters does the ingestion pipeline use?",
+    "expected_pages": [2],
+    "expected_keywords": ["850", "120", "pypdf"]
+  },
+  {
+    "case_id": "eval-03",
+    "question": "What tool can the synthesizer invoke when an LLM API key is active?",
+    "expected_pages": [2],
+    "expected_keywords": ["search_paper_chunks", "BM25", "0.35"]
+  },
+  {
+    "case_id": "eval-04",
+    "question": "What happened in the ablation study when overlap or the Query Planner was removed?",
+    "expected_pages": [3],
+    "expected_keywords": ["7.6", "11.2", "planner"]
+  },
+  {
+    "case_id": "eval-05",
+    "question": "What are the three known limitations of VerifyRAG?",
+    "expected_pages": [4],
+    "expected_keywords": ["OCR", "table", "BM25"]
+  },
+  {
+    "case_id": "eval-06",
+    "question": "What was the average estimated API cost per query using gpt-4o-mini?",
+    "expected_pages": [3],
+    "expected_keywords": ["0.0008", "140", "88.4%"]
+  }
+]
